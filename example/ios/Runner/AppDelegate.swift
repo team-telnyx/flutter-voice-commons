@@ -56,7 +56,37 @@ import WebRTC
 
       RTCAudioSession.sharedInstance().useManualAudio = true
       RTCAudioSession.sharedInstance().isAudioEnabled = false
-      
+
+      // VSUP-364: Spin up the cellular-to-cellular network monitor so
+      // the Dart layer can react to 5G SA → NSA (and similar) handovers
+      // without waiting for the underlying telnyx_webrtc SDK's passive
+      // three-second `_signalingHealthyWindow`.
+      let flutterViewController = window?.rootViewController
+          as? FlutterViewController
+      if let messenger = flutterViewController?.binaryMessenger {
+          let networkMonitorChannel = FlutterMethodChannel(
+              name: TelnyxNetworkMonitor.channelName,
+              binaryMessenger: messenger
+          )
+          let networkMonitor = TelnyxNetworkMonitor(channel: networkMonitorChannel)
+          networkMonitorChannel.setMethodCallHandler { (call, result) in
+              switch call.method {
+              case TelnyxNetworkMonitor.startMethod:
+                  networkMonitor.start()
+                  result(nil)
+              case TelnyxNetworkMonitor.stopMethod:
+                  networkMonitor.stop()
+                  result(nil)
+              default:
+                  result(FlutterMethodNotImplemented)
+              }
+          }
+          networkMonitor.start()
+      } else {
+          NSLog("TelnyxNetworkMonitor: no FlutterViewController available; " +
+                "network monitor not started.")
+      }
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
     
