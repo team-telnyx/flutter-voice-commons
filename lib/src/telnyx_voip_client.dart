@@ -10,6 +10,7 @@ import 'package:telnyx_common/src/internal/session/session_manager.dart';
 import 'package:telnyx_common/src/internal/calls/call_state_controller.dart';
 import 'package:telnyx_common/src/internal/push/push_notification_manager.dart';
 import 'package:telnyx_common/src/internal/callkit/callkit_manager.dart';
+import 'package:telnyx_common/src/internal/network/network_monitor.dart';
 import 'package:telnyx_common/src/utils/config_helper.dart';
 import 'package:telnyx_common/src/utils/config_token_copier.dart';
 
@@ -28,6 +29,7 @@ class TelnyxVoipClient {
   late final CallStateController _callStateController;
   PushNotificationManager? _pushNotificationManager;
   CallKitManager? _callKitManager;
+  NetworkMonitor? _networkMonitor;
 
   // Configuration
   final PushNotificationManagerConfig _pushConfig;
@@ -418,6 +420,19 @@ class TelnyxVoipClient {
   void _initializeComponents() {
     // Initialize session manager
     _sessionManager = SessionManager();
+
+    // VSUP-364: Listen for iOS cellular-to-cellular radio transitions
+    // (e.g. 5G SA → NSA). The native NetworkMonitor pushes these via the
+    // `telnyx_common/network_monitor` method channel; on receipt we
+    // force a disconnect + reconnect so the underlying telnyx_webrtc
+    // SDK does not have to wait through its passive three-second
+    // `_signalingHealthyWindow` before recovering. We start the monitor
+    // asynchronously so construction never blocks on a slow platform
+    // round-trip; failures are logged inside NetworkMonitor.start.
+    _networkMonitor = NetworkMonitor(
+      onCellularToCellularTransition: _forceReconnect,
+    );
+    unawaited(_networkMonitor!.start());
 
     // Create CallKit manager if native UI is enabled (but don't initialize yet)
     if (_pushConfig.enableNativeUI) {
@@ -920,6 +935,51 @@ class TelnyxVoipClient {
     }
   }
 
+  /// VSUP-364: Forces a disconnect + reconnect when the iOS native side
+  /// reports a `.cellular` → `.cellular` transition (e.g. 5G SA → NSA
+  /// handovers). Bypasses the underlying `telnyx_webrtc` SDK's passive
+  /// three-second `_signalingHealthyWindow` (see
+  /// `signaling_health_monitor.dart` in `telnyx_webrtc`) because that
+  /// window waits for the socket to "self-heal" before intervening —
+  /// and a radio handover never re-emits `ConnectivityResult.mobile`,
+  /// so the SDK sees no change and the call drops.
+  ///
+  /// Uses the in-memory `_storedConfig` if available, otherwise falls
+  /// back to the persisted config so the same code path covers a
+  /// hot-session handover and a cold-launch-after-handover recovery.
+  Future<void> _forceReconnect() async {
+    if (_disposed) return;
+
+    Config? config = _storedConfig;
+    config ??= await ConfigHelper.getConfig();
+    if (config == null) {
+      debugPrint(
+        'TelnyxVoipClient: forced reconnect skipped — no stored config.',
+      );
+      return;
+    }
+
+    debugPrint(
+      'TelnyxVoipClient: forcing reconnect on cellular-to-cellular '
+      'transition (VSUP-364).',
+    );
+    try {
+      await _sessionManager.disconnect();
+      if (config is CredentialConfig) {
+        await _sessionManager.connectWithCredential(config);
+      } else if (config is TokenConfig) {
+        await _sessionManager.connectWithToken(config);
+      } else {
+        debugPrint(
+          'TelnyxVoipClient: forced reconnect: unsupported config '
+          'type ${config.runtimeType}.',
+        );
+      }
+    } catch (e) {
+      debugPrint('TelnyxVoipClient: forced reconnect failed: $e');
+    }
+  }
+
   /// Retrieves the current push token for the device.
   Future<String?> getiOSPushToken() async {
     var token;
@@ -952,6 +1012,8 @@ class TelnyxVoipClient {
     _sessionManager.dispose();
     _pushNotificationManager?.dispose();
     _callKitManager?.dispose();
+    _networkMonitor?.stop();
+    _networkMonitor = null;
     _deferredPushTokenController.close();
 
     // Clear stored data
