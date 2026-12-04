@@ -369,7 +369,9 @@ If the same warning repeats across several of your users' calls in the same netw
 
 ## Enabling and tuning call reports
 
-Call reporting is on by default. To tune it, set the config knobs on the SDK — in `telnyx_common`, these are part of the credential/token config and are forwarded to `telnyx_webrtc` for you:
+Call reporting is on by default. The knobs live on the `CredentialConfig`/`TokenConfig` objects (re-exported by `telnyx_common` from `telnyx_webrtc`):
+
+> **Config pass-through caveat:** as of `telnyx_common` 0.2.x, call-report settings set on the commons credential/token config are **not** forwarded to `telnyx_webrtc`: `TelnyxVoipClient.login`/`loginWithToken` hand the config to `SessionManager`, which rebuilds it with the Commons SDK identity (`withCommonsCredentialIdentity`/`withCommonsTokenIdentity`) and currently resets every call-report knob to the default shown below before connecting. Reports are still collected and uploaded, with the defaults — including if you set `enableCallReports: false` on the commons config. The knobs take effect when a config reaches `telnyx_webrtc` directly (low-level integration); a pass-through fix is needed in `telnyx_common` before commons-level tuning works.
 
 | Config | Default | Meaning |
 | --- | --- | --- |
@@ -380,29 +382,17 @@ Call reporting is on by default. To tune it, set the config knobs on the SDK —
 | `callReportMaxLogEntries` | `1000` | Cap on buffered log entries per report. |
 | `debugOutput` | `socket` | Where reports are delivered (`socket` = upload to the platform). |
 
-Example:
-
-```dart
-final config = CredentialConfig(
-  sipUser: 'your_sip_user',
-  sipPassword: 'your_sip_password',
-  enableCallReports: true,
-  callReportInterval: 5000,
-  callReportFlushInterval: 180000,
-);
-```
-
 Notes:
 
-- Reports are uploaded after the call ends; there is no per-interval API traffic during a call beyond the SDK's own sampling.
-- `telnyx_common` preserves every call-report knob when it copies your config internally (for token rotation), so set them once on your `CredentialConfig`/`TokenConfig`.
+- Reports are delivered in segments. While a call runs, intermediate segments are uploaded: a `safety-interval` checkpoint fires roughly every `callReportFlushInterval` (default 180 s) once the call has stats or logs buffered, and a `buffer-limit` segment flushes when the sampled-interval buffer reaches ~300 intervals (about 25 minutes at the default 5 s sampling) or the buffered log entries reach ~800. The final complete report uploads at call end — see [Reconnects, segments, and flush reasons](#reconnects-segments-and-flush-reasons).
+- `telnyx_common`'s internal config copy (push-token injection at login, token rotation) preserves these fields, but the connection is then rebuilt with the Commons SDK identity, which resets them — so knobs set through `telnyx_common` do not reach the platform (see the caveat above).
 
 ## SDK cross-reference
 
 Call reports are produced by the Telnyx WebRTC SDK family and rendered identically in the portal regardless of platform:
 
 - **JavaScript**: the Call Report Stats API is available in `@telnyx/webrtc` **2.25.20 and later**. `call.getStats(callback, constraints)` exposes the live per-interval stats to your application while the call runs, in addition to the automatic report upload.
-- **Flutter**: `telnyx_webrtc` 4.1.0+ collects reports automatically (upload at call end), 4.2.0+ adds ICE candidate details and lifecycle logs, 4.3.0 adds call timings, and 4.5.0+ adds the client configuration summary, transport and codec details, extended RTP/RTCP stats, and VPN-path detection with relay-only recovery. `telnyx_common` 0.2.x ships the `enableCallReports` / `callReportInterval` / `callReportFlushInterval` / `callReportLogLevel` / `callReportMaxLogEntries` config pass-through (on `telnyx_webrtc` ≥ 4.2; the current development branch pins `^4.5.1` for the extended report fields).
+- **Flutter**: `telnyx_webrtc` 4.1.0+ collects reports automatically (upload at call end), 4.2.0+ adds ICE candidate details and lifecycle logs, 4.3.0 adds call timings, and 4.5.0+ adds the client configuration summary, transport and codec details, extended RTP/RTCP stats, and VPN-path detection with relay-only recovery. `telnyx_common` 0.2.x depends on `telnyx_webrtc` ≥ 4.2 (the current development branch pins `^4.5.1` for the extended report fields), but does not forward call-report config changes — see the pass-through caveat under [Enabling and tuning call reports](#enabling-and-tuning-call-reports).
 - **Live quality in your app**: consume `Call.callQualityMetrics` (MOS, jitter, RTT, audio levels) and `TelnyxVoipClient.connectionMetrics` (WebSocket health: quality, jitter, missed pings) streams to mirror the portal's view of a call inside your own UI.
 
 Where the two differ, the underlying WebRTC statistics are identical — the SDKs differ only in what portion of the report is populated on each platform.
