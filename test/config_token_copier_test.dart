@@ -49,6 +49,7 @@ void main() {
           enabled: true,
           timeout: 12345,
         ),
+        pushNotificationEnvironment: 'development',
         mobileSdkName: 'telnyx_common',
         mobileSdkVersion: '1.2.3',
       );
@@ -91,6 +92,7 @@ void main() {
       expect(copy.enableSignalingHealthMonitor, false);
       expect(copy.mediaPermissionsRecovery!.enabled, true);
       expect(copy.mediaPermissionsRecovery!.timeout, 12345);
+      expect(copy.pushNotificationEnvironment, 'development');
       expect(copy.mobileSdkName, 'telnyx_common');
       expect(copy.mobileSdkVersion, '1.2.3');
     });
@@ -108,6 +110,7 @@ void main() {
         pushAnswerTimeout: 77,
         pushWhenActive: true,
         maxReconnectAttempts: 3,
+        pushNotificationEnvironment: 'production',
         mobileSdkName: 'telnyx_common',
         mobileSdkVersion: '1.2.3',
       );
@@ -125,6 +128,7 @@ void main() {
       expect(copy.pushAnswerTimeout, 77);
       expect(copy.pushWhenActive, true);
       expect(copy.maxReconnectAttempts, 3);
+      expect(copy.pushNotificationEnvironment, 'production');
       expect(copy.mobileSdkName, 'telnyx_common');
       expect(copy.mobileSdkVersion, '1.2.3');
     });

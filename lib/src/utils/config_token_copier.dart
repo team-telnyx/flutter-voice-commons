@@ -6,20 +6,36 @@ import 'package:telnyx_webrtc/telnyx_webrtc.dart'
 /// Copies a published telnyx_webrtc [Config] subclass with a new
 /// notification token, preserving every other field.
 ///
-/// telnyx_webrtc does not expose `copyWith` (as of 4.5.x), so fields are
+/// telnyx_webrtc does not expose `copyWith` (as of 4.6.x), so fields are
 /// copied explicitly here. This MUST be kept in lockstep with the SDK's
 /// Config surface — when telnyx_webrtc adds a new field, add it below or
 /// callers' settings are silently reset to constructor defaults.
 
 /// Returns a copy of [config] with [token] as the notification token.
 CredentialConfig credentialConfigWithToken(
-    CredentialConfig config, String token) {
+        CredentialConfig config, String token) =>
+    copyCredentialConfig(config, notificationToken: token);
+
+/// Returns a copy of [config] with [token] as the notification token.
+TokenConfig tokenConfigWithToken(TokenConfig config, String token) =>
+    copyTokenConfig(config, notificationToken: token);
+
+/// Returns a full copy of [config], replacing only the arguments given.
+///
+/// [mobileSdkName] and [mobileSdkVersion] must be given together, as the SDK
+/// requires.
+CredentialConfig copyCredentialConfig(
+  CredentialConfig config, {
+  String? notificationToken,
+  String? mobileSdkName,
+  String? mobileSdkVersion,
+}) {
   return CredentialConfig(
     sipUser: config.sipUser,
     sipPassword: config.sipPassword,
     sipCallerIDName: config.sipCallerIDName,
     sipCallerIDNumber: config.sipCallerIDNumber,
-    notificationToken: token,
+    notificationToken: notificationToken ?? config.notificationToken,
     autoReconnect: config.autoReconnect,
     logLevel: config.logLevel,
     debug: config.debug,
@@ -49,18 +65,27 @@ CredentialConfig credentialConfigWithToken(
     enableStructuredErrors: config.enableStructuredErrors,
     enableSignalingHealthMonitor: config.enableSignalingHealthMonitor,
     mediaPermissionsRecovery: config.mediaPermissionsRecovery,
-    mobileSdkName: config.mobileSdkName,
-    mobileSdkVersion: config.mobileSdkVersion,
+    pushNotificationEnvironment: config.pushNotificationEnvironment,
+    mobileSdkName: mobileSdkName ?? config.mobileSdkName,
+    mobileSdkVersion: mobileSdkVersion ?? config.mobileSdkVersion,
   );
 }
 
-/// Returns a copy of [config] with [token] as the notification token.
-TokenConfig tokenConfigWithToken(TokenConfig config, String token) {
+/// Returns a full copy of [config], replacing only the arguments given.
+///
+/// [mobileSdkName] and [mobileSdkVersion] must be given together, as the SDK
+/// requires.
+TokenConfig copyTokenConfig(
+  TokenConfig config, {
+  String? notificationToken,
+  String? mobileSdkName,
+  String? mobileSdkVersion,
+}) {
   return TokenConfig(
     sipToken: config.sipToken,
     sipCallerIDName: config.sipCallerIDName,
     sipCallerIDNumber: config.sipCallerIDNumber,
-    notificationToken: token,
+    notificationToken: notificationToken ?? config.notificationToken,
     autoReconnect: config.autoReconnect,
     logLevel: config.logLevel,
     debug: config.debug,
@@ -90,7 +115,8 @@ TokenConfig tokenConfigWithToken(TokenConfig config, String token) {
     enableStructuredErrors: config.enableStructuredErrors,
     enableSignalingHealthMonitor: config.enableSignalingHealthMonitor,
     mediaPermissionsRecovery: config.mediaPermissionsRecovery,
-    mobileSdkName: config.mobileSdkName,
-    mobileSdkVersion: config.mobileSdkVersion,
+    pushNotificationEnvironment: config.pushNotificationEnvironment,
+    mobileSdkName: mobileSdkName ?? config.mobileSdkName,
+    mobileSdkVersion: mobileSdkVersion ?? config.mobileSdkVersion,
   );
 }
