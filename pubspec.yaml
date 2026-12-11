@@ -1,6 +1,6 @@
 name: telnyx_common
 description: A high-level, state-agnostic, drop-in module for the Telnyx Flutter SDK that simplifies WebRTC integration.
-version: 0.2.0
+version: 0.3.0
 homepage: https://telnyx.com/
 repository: https://github.com/team-telnyx/flutter-voice-commons
 issue_tracker: https://github.com/team-telnyx/flutter-voice-commons/issues
@@ -13,11 +13,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # VSDK-770: telnyx_webrtc 4.5.1 is the first hosted release that ships the
-  # top-level Verto `mobile_sdk_name` / `mobile_sdk_version` identity (Flutter
-  # core #350). Pinned to ^4.5.1 so consumers get the wire-contract fix
-  # without being forced onto a future major version before they ask.
-  telnyx_webrtc: ^4.5.1
+  # telnyx_webrtc 4.6.0 adds per-call ICE recovery, secure storage for the
+  # reconnect identity and log redaction, and is the floor for the
+  # `pushNotificationEnvironment` field copied in config_token_copier.dart.
+  # Caret constraint so consumers are not forced onto a future major version.
+  telnyx_webrtc: ^4.6.0
   flutter_callkit_incoming: ^2.5.8
   uuid: ^4.0.0
   firebase_core: ^4.0.0

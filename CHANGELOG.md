@@ -1,3 +1,18 @@
+## [0.3.0](https://github.com/team-telnyx/flutter-voice-commons/releases/tag/v0.3.0) (2026-12-11)
+
+### Enhancement
+- Bump `telnyx_webrtc` dependency from `^4.5.1` to `^4.6.0`, incorporating all improvements from SDK versions 4.5.2 and 4.6.0: per-call ICE / signaling recovery, the reconnect identity kept in secure storage with an expiry, and login secrets redacted from logs and call reports. The SDK now depends on `flutter_secure_storage`.
+- Telnyx Common now identifies itself to the backend as `webrtc-flutter-commons` with its package version, on login and on reconnect and push flows.
+- Added an optional `firebaseOptions` parameter to `TelnyxVoiceApp.handleBackgroundPush`. Pass `DefaultFirebaseOptions.currentPlatform` so the Android background isolate can initialize Firebase in release builds. Existing calls without it keep working.
+
+### Bug Fixing
+- Fixed most `CredentialConfig` / `TokenConfig` settings (for example `forceRelayCandidate`, `pushWhenActive`, `iceServers`, `pushAnswerTimeout` and call report options) being reset to their defaults when Telnyx Common logged in.
+- Fixed `pushNotificationEnvironment` being reset to its default when Telnyx Common added the push token to the config.
+- Fixed inbound calls not arriving after token login: the push token is now added to the config before login when the app did not set `notificationToken` itself. A token the app sets still takes precedence.
+- Fixed a second outbound call placed right after a hangup sometimes connecting without outbound audio: late answer, ringing and bye messages are now matched to their own call and ignored once that call has ended.
+- Fixed Firebase initialization in the Android background push isolate failing silently in release builds. It's now idempotent, and errors are logged and rethrown instead of swallowed.
+- Fixed repeated CallKit initialization creating duplicate event listeners, which could deliver accept/decline events twice or through a stale callback.
+
 ## [0.2.0](https://github.com/team-telnyx/flutter-voice-commons/releases/tag/0.2.0) (2026-05-04)
 
 ### Enhancement
